@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>纸牌接龙 Klondike — 经典纸牌现代版</title>
+  <meta name="description" content="高还原度 Windows 10/11 现代风格 Klondike 经典纸牌网页版，支持电脑与手机自适应、翻 1/3 张、标准与维加斯计分、必胜发牌、单击智能移牌、经典瀑布胜利动画与离线 PWA 安装。" />
+  <meta name="theme-color" content="#0f4d25" id="theme-color-meta" />
+  <meta name="color-scheme" content="dark" />
+
+  <!-- PWA & iOS Safari Fullscreen Support -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="纸牌接龙" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <link rel="stylesheet" href="/styles/main.css" />
+</head>
+<body data-theme="emerald">
+  <div id="app" class="app-shell">
+    <!-- Top HUD Bar (Windows 10/11 Microsoft Solitaire Collection style) -->
+    <header class="hud-top" id="hud-top" aria-label="游戏信息栏">
+      <div class="hud-brand">
+        <img src="/icons/icon.svg" alt="" class="hud-logo" width="24" height="24" />
+        <div class="hud-title-group">
+          <h1 class="hud-title">纸牌接龙</h1>
+          <button type="button" id="deal-badge" class="deal-badge" title="点击切换牌局或重玩本局">
+            <span id="deal-mode-text">翻1张</span>
+            <span class="dot">·</span>
+            <span id="deal-tag-text">必胜</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hud-metrics" role="status" aria-live="polite">
+        <div class="metric-item" id="metric-score">
+          <span class="metric-label">分数</span>
+          <span class="metric-value" id="hud-score">0</span>
+        </div>
+        <div class="metric-item" id="metric-time">
+          <span class="metric-label">用时</span>
+          <span class="metric-value" id="hud-time">00:00</span>
+        </div>
+        <div class="metric-item" id="metric-moves">
+          <span class="metric-label">步数</span>
+          <span class="metric-value" id="hud-moves">0</span>
+        </div>
+      </div>
+
+      <div class="hud-quick-actions">
+        <button type="button" id="btn-sound" class="icon-btn" aria-label="开关音效" title="音效开关 (M)">
+          <svg viewBox="0 0 24 24" class="icon" id="icon-sound" aria-hidden="true"></svg>
+        </button>
+        <button type="button" id="btn-help" class="icon-btn" aria-label="玩法与快捷键" title="玩法与快捷键">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8" />
+            <path d="M9.6 9.3a2.6 2.6 0 0 1 4.9 1.1c0 1.8-2.5 2.2-2.5 3.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <circle cx="12" cy="17.2" r="1.1" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Felt Playfield -->
+    <main id="playfield-wrap" class="playfield-wrap" aria-label="纸牌牌桌">
+      <div id="felt-layer" class="felt-layer" aria-hidden="true"></div>
+      <div id="playfield" class="playfield">
+        <!-- Slot backdrops (positioned dynamically by layout.js) -->
+        <div id="slots-layer" class="slots-layer"></div>
+        <!-- Hint / drop target glow layer -->
+        <div id="highlight-layer" class="highlight-layer" aria-hidden="true"></div>
+        <!-- Reusable 52-card DOM pool -->
+        <div id="cards-layer" class="cards-layer"></div>
+      </div>
+
+      <!-- Floating Auto-Complete Pill -->
+      <button type="button" id="btn-autocomplete" class="autocomplete-pill hidden" aria-label="自动完成本局">
+        <svg viewBox="0 0 24 24" class="pill-icon" aria-hidden="true">
+          <path d="M5 12h11m-4.5-5L17 12l-5.5 5M19 6v12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>自动完成</span>
+      </button>
+
+      <!-- Lightweight Toast -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    </main>
+
+    <!-- Bottom Action Toolbar -->
+    <nav class="hud-bottom" id="hud-bottom" aria-label="操作栏">
+      <button type="button" id="btn-new-deal" class="action-btn" title="新局 (F2 / N)">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+          <rect x="4" y="4" width="11" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" />
+          <path d="M10 4h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <path d="M9.5 9v5M7 11.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+        <span>新局</span>
+      </button>
+
+      <button type="button" id="btn-replay" class="action-btn" title="重玩本局 (R)">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+          <path d="M4.5 12a7.5 7.5 0 1 1 2.2 5.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+          <path d="M4.5 7.5v4.5H9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>重玩</span>
+      </button>
+
+      <button type="button" id="btn-hint" class="action-btn" title="提示 (H)">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+          <path d="M9 18h6m-5 3h4M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.3 2.3h4.8c.1-.9.6-1.7 1.3-2.3A6 6 0 0 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>提示</span>
+      </button>
+
+      <button type="button" id="btn-undo" class="action-btn" title="撤销 (Ctrl+Z / U)" disabled>
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+          <path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M4 9h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+        </svg>
+        <span>撤销</span>
+      </button>
+
+      <button type="button" id="btn-stats" class="action-btn" title="战绩统计">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+          <path d="M5 19V11m7 8V5m7 14v-6M3 19h18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+        </svg>
+        <span>统计</span>
+      </button>
+
+      <button type="button" id="btn-settings" class="action-btn" title="设置">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8" />
+          <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a1.9 1.9 0 1 1-3.8 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a1.9 1.9 0 1 1 0-3.8h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a1.9 1.9 0 1 1 3.8 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a1.9 1.9 0 1 1 0 3.8h-.1a1.6 1.6 0 0 0-1.5 1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+        </svg>
+        <span>设置</span>
+      </button>
+    </nav>
+
+    <!-- Classic Windows Bouncing Waterfall Victory Canvas + Summary Overlay -->
+    <div id="victory-overlay" class="victory-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+      <canvas id="victory-canvas" class="victory-canvas"></canvas>
+      <div id="victory-card" class="victory-card">
+        <div class="victory-crown" aria-hidden="true">
+          <svg viewBox="0 0 48 36" width="44" height="33">
+            <path d="M4 30 L8 10 L18 19 L24 4 L30 19 L40 10 L44 30 Z" fill="#f5c94d" stroke="#fff3c4" stroke-width="1.5" stroke-linejoin="round" />
+            <rect x="5" y="30" width="38" height="4" rx="2" fill="#e0ab25" />
+          </svg>
+        </div>
+        <h2 id="victory-title" class="victory-title">恭喜通关！</h2>
+        <p id="victory-subtitle" class="victory-subtitle">精彩的一局</p>
+        <div id="victory-stats" class="victory-stats"></div>
+        <div id="victory-records" class="victory-records"></div>
+        <div class="victory-actions">
+          <button type="button" id="btn-victory-watch" class="btn btn-ghost">欣赏瀑布</button>
+          <button type="button" id="btn-victory-new" class="btn btn-primary">再来一局</button>
+        </div>
+      </div>
+      <button type="button" id="btn-victory-fab" class="victory-fab hidden">再来一局</button>
+    </div>
+
+    <!-- Modal Host -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div id="modal-panel" class="modal-panel">
+        <div class="modal-header">
+          <h2 id="modal-title" class="modal-title"></h2>
+          <button type="button" id="btn-modal-close" class="icon-btn" aria-label="关闭窗口">
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

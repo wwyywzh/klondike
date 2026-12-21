@@ -1,0 +1,11 @@
+{
+  "name": "klondike-solitaire-pwa",
+  "version": "1.0.0",
+  "description": "Modern Windows 10/11 style Klondike Solitaire PWA with Winning Deals, local storage backup, and Cloudflare Workers hosting.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "find:seeds": "node scripts/find-winning-seeds.mjs"
+  }
+}
